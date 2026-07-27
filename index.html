@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discord Classic iOS 6 Client</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: #000000;
+            color: #ffffff;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Overlay Đăng nhập Token */
+        #login-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .login-box {
+            background: linear-gradient(180deg, #3a3a3a 0%, #1a1a1a 100%);
+            border: 1px solid #555;
+            border-radius: 8px;
+            padding: 20px;
+            width: 320px;
+            text-align: center;
+        }
+
+        .login-input {
+            width: 100%;
+            padding: 8px 12px;
+            background: #111;
+            border: 1px solid #444;
+            color: #fff;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            outline: none;
+        }
+
+        /* Header Navigation */
+        .ios-header {
+            height: 44px;
+            background: linear-gradient(180deg, #424242 0%, #1f1f1f 50%, #080808 51%, #1b1b1b 100%);
+            border-bottom: 1px solid #000000;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 8px;
+            z-index: 10;
+        }
+
+        .ios-btn {
+            background: linear-gradient(180deg, #505050 0%, #202020 100%);
+            border: 1px solid #000000;
+            border-radius: 4px;
+            color: #ffffff;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: bold;
+            text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.8);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            cursor: pointer;
+        }
+
+        .ios-btn:disabled { opacity: 0.5; }
+
+        .header-title {
+            font-size: 15px;
+            font-weight: bold;
+            text-shadow: 0 -1px 0 #000000;
+            max-width: 160px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Layout Container */
+        .main-container {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* Sidebar View */
+        .sidebar {
+            width: 280px;
+            background-color: #1a1a1a;
+            border-right: 1px solid #000000;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .table-section-header {
+            background: linear-gradient(180deg, #2c2c2c 0%, #1a1a1a 100%);
+            padding: 6px 10px;
+            font-size: 11px;
+            font-weight: bold;
+            color: #888888;
+            border-bottom: 1px solid #000;
+            text-transform: uppercase;
+        }
+
+        .table-row {
+            padding: 10px 12px;
+            border-bottom: 1px solid #2a2a2a;
+            border-top: 1px solid #101010;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+        }
+
+        .table-row:hover, .table-row.active {
+            background-color: #024da1;
+        }
+
+        .table-row-title {
+            font-size: 13px;
+            font-weight: bold;
+            text-shadow: 0 -1px 0 #000;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .table-row-arrow {
+            color: #666;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        /* Chat View Panel */
+        .chat-view {
+            flex: 1;
+            background-color: #1e1e1e;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .messages-list {
+            flex: 1;
+            padding: 10px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .message-item {
+            padding: 6px 8px;
+            border-bottom: 1px solid #282828;
+            font-size: 13px;
+            line-height: 1.4;
+            word-break: break-word;
+        }
+
+        .message-author {
+            font-weight: bold;
+            color: #5865f2;
+            margin-right: 6px;
+        }
+
+        .input-bar {
+            background: linear-gradient(180deg, #2c2c2c 0%, #1a1a1a 100%);
+            border-top: 1px solid #000000;
+            padding: 8px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .capsule-input {
+            flex: 1;
+            background: linear-gradient(180deg, #151515 0%, #303030 100%);
+            border: 1px solid #000000;
+            border-radius: 16px;
+            padding: 6px 12px;
+            color: #ffffff;
+            outline: none;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.8), 0 1px 0 rgba(255,255,255,0.1);
+        }
+
+        #script-file-input { display: none; }
+    </style>
+</head>
+<body>
+
+    <!-- Overlay Đăng nhập Token -->
+    <div id="login-overlay">
+        <div class="login-box">
+            <h3 style="margin-bottom:15px">Discord iOS 6 Login</h3>
+            <input type="password" id="token-input" class="login-input" placeholder="Nhập Token...">
+            <button class="ios-btn" style="width: 100%; padding: 8px;" onclick="startSession()">Connect API</button>
+        </div>
+    </div>
+
+    <!-- Header Navigation -->
+    <div class="ios-header">
+        <button class="ios-btn" id="btn-back" onclick="showGuildsView()" style="display: none;">◄ Servers</button>
+        <div class="header-title" id="header-title">Servers</div>
+        <button class="ios-btn" onclick="document.getElementById('script-file-input').click()">⚙️ Script</button>
+    </div>
+
+    <!-- Main Container -->
+    <div class="main-container">
+        <!-- Sidebar: Danh sách linh hoạt (Server hoặc Channel) -->
+        <div class="sidebar" id="sidebar">
+            <div class="table-section-header" id="sidebar-header">SERVERS</div>
+            <div id="sidebar-content"></div>
+        </div>
+
+        <!-- Chat View Panel -->
+        <div class="chat-view">
+            <div class="messages-list" id="messages-list">
+                <div class="message-item">
+                    <span class="message-author">System:</span>
+                    <span>Vui lòng đăng nhập để hiển thị dữ liệu.</span>
+                </div>
+            </div>
+
+            <div class="input-bar">
+                <input type="text" class="capsule-input" id="chat-input" placeholder="Message..." disabled>
+                <button class="ios-btn" id="btn-send" onclick="sendMessage()" disabled>Send</button>
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="script-file-input" accept=".js">
+
+    <script>
+        let DISCORD_TOKEN = "";
+        let currentChannelId = null;
+        let cachedGuilds = [];
+        let ws = null;
+
+        async function discordFetch(endpoint, method = 'GET', body = null) {
+            const headers = {
+                'Authorization': DISCORD_TOKEN,
+                'Content-Type': 'application/json'
+            };
+            const options = { method, headers };
+            if (body) options.body = JSON.stringify(body);
+
+            const res = await fetch(`https://discord.com/api/v10${endpoint}`, options);
+            if (!res.ok) throw new Error(`API Error: ${res.status}`);
+            return await res.json();
+        }
+
+        async function startSession() {
+            const token = document.getElementById('token-input').value.trim();
+            if (!token) return alert("Vui lòng nhập Token!");
+
+            DISCORD_TOKEN = token;
+            document.getElementById('login-overlay').style.display = 'none';
+
+            try {
+                cachedGuilds = await discordFetch('/users/@me/guilds');
+                showGuildsView();
+                connectGateway(token);
+                document.getElementById('chat-input').disabled = false;
+                document.getElementById('btn-send').disabled = false;
+            } catch (err) {
+                alert("Lỗi kết nối Token: " + err.message);
+                document.getElementById('login-overlay').style.display = 'flex';
+            }
+        }
+
+        // === 1. MÀN HÌNH DANH SÁCH SERVER ===
+        function showGuildsView() {
+            document.getElementById('btn-back').style.display = 'none';
+            document.getElementById('header-title').innerText = 'Servers';
+            document.getElementById('sidebar-header').innerText = 'SERVERS';
+
+            const container = document.getElementById('sidebar-content');
+            container.innerHTML = '';
+
+            cachedGuilds.forEach(guild => {
+                const row = document.createElement('div');
+                row.className = 'table-row';
+                row.innerHTML = `
+                    <span class="table-row-title">🏠 ${escapeHtml(guild.name)}</span>
+                    <span class="table-row-arrow">›</span>
+                `;
+                row.onclick = () => loadChannelsView(guild.id, guild.name);
+                container.appendChild(row);
+            });
+        }
+
+        // === 2. MÀN HÌNH DANH SÁCH KÊNH (KHI BẤM VÀO SERVER) ===
+        async function loadChannelsView(guildId, guildName) {
+            document.getElementById('btn-back').style.display = 'block';
+            document.getElementById('header-title').innerText = guildName;
+            document.getElementById('sidebar-header').innerText = 'CHANNELS';
+
+            const container = document.getElementById('sidebar-content');
+            container.innerHTML = '<div style="padding:10px; color:#888;">Đang tải kênh...</div>';
+
+            try {
+                const channels = await discordFetch(`/guilds/${guildId}/channels`);
+                container.innerHTML = '';
+
+                // Lọc lấy các kênh văn bản (Type 0)
+                const textChannels = channels.filter(c => c.type === 0);
+                textChannels.forEach(channel => {
+                    const row = document.createElement('div');
+                    row.className = 'table-row';
+                    row.innerHTML = `
+                        <span class="table-row-title"># ${escapeHtml(channel.name)}</span>
+                        <span class="table-row-arrow">›</span>
+                    `;
+                    row.onclick = () => selectChannel(channel.id, channel.name, row);
+                    container.appendChild(row);
+                });
+            } catch (err) {
+                container.innerHTML = '<div style="padding:10px; color:red;">Lỗi tải kênh</div>';
+            }
+        }
+
+        // === 3. CHỌN KÊNH & TẢI TIN NHẮN ===
+        async function selectChannel(channelId, channelName, rowElement) {
+            currentChannelId = channelId;
+
+            document.querySelectorAll('.table-row').forEach(r => r.classList.remove('active'));
+            if(rowElement) rowElement.classList.add('active');
+
+            document.getElementById('chat-input').placeholder = `Message #${channelName}...`;
+
+            try {
+                const messages = await discordFetch(`/channels/${channelId}/messages?limit=40`);
+                const messagesList = document.getElementById('messages-list');
+                messagesList.innerHTML = '';
+
+                messages.reverse().forEach(appendMessage);
+                messagesList.scrollTop = messagesList.scrollHeight;
+            } catch (err) {
+                console.error("Lỗi tải tin nhắn:", err);
+            }
+        }
+
+        function appendMessage(msg) {
+            const messagesList = document.getElementById('messages-list');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message-item';
+            msgDiv.innerHTML = `
+                <span class="message-author">${escapeHtml(msg.author.username)}:</span>
+                <span>${escapeHtml(msg.content)}</span>
+            `;
+            messagesList.appendChild(msgDiv);
+            messagesList.scrollTop = messagesList.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text || !currentChannelId) return;
+
+            input.value = '';
+            try {
+                await discordFetch(`/channels/${currentChannelId}/messages`, 'POST', { content: text });
+            } catch (err) {
+                alert("Gửi tin nhắn thất bại!");
+            }
+        }
+
+        function connectGateway(token) {
+            ws = new WebSocket('wss://gateway.discord.gg/?v=10&encoding=json');
+
+            ws.onopen = () => {
+                ws.send(JSON.stringify({
+                    op: 2,
+                    d: {
+                        token: token,
+                        capabilities: 8189,
+                        properties: { os: 'iOS', browser: 'Discord Classic', device: 'iPhone' }
+                    }
+                }));
+            };
+
+            ws.onmessage = (event) => {
+                const payload = JSON.parse(event.data);
+                const { op, t, d } = payload;
+
+                if (op === 10) {
+                    setInterval(() => ws.send(JSON.stringify({ op: 1, d: null })), d.heartbeat_interval);
+                }
+
+                if (t === 'MESSAGE_CREATE' && d.channel_id === currentChannelId) {
+                    appendMessage(d);
+                }
+            };
+        }
+
+        // Script Loader
+        document.getElementById('script-file-input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const scriptEl = document.createElement('script');
+                    scriptEl.textContent = evt.target.result;
+                    document.body.appendChild(scriptEl);
+                    alert(`✅ Đã nạp thành công: ${file.name}`);
+                } catch (err) {
+                    alert(`❌ Lỗi thực thi script: ${err.message}`);
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[s]);
+        }
+
+        document.getElementById('chat-input').addEventListener('keypress', e => {
+            if (e.key === 'Enter') sendMessage();
+        });
+    </script>
+</body>
+</html>
